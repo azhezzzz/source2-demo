@@ -12,6 +12,9 @@
 
 ## 不变的行为标准
 
+实体字段 Created/Updated/Deleted 与 GameTime 的详细顺序、边界示例和源码定位见
+[`ENTITY_FIELD_LIFECYCLE.md`](ENTITY_FIELD_LIFECYCLE.md)。
+
 1. 同录像、同配置、同 batch size，按顺序比较事件全量内容，包括 Index、GameTime、Value、Extra；不能仅比较事件数量。
 2. native 二进制 batch 输出逐字节一致；Node/wasm 解码和派生事件流、最终实体状态及 string table 状态一致。跨 native/wasm 比较使用相同配置的语义事件，不用不同平台浮点序列化字节冒充相等。
 3. 创建保留完整实体事件，不额外输出增量；删除无字段更新；更新保持显式写入的路径顺序和同值写入。
@@ -111,3 +114,11 @@ native 内容验证中，中等录像约 14,935ms，大录像约 24,319ms；这�
 `npm --prefix core_node run dev -- 8817110736` 串行执行，均退出 0。
 native 正式入口为 422,638 事件、52,738,179 batch 字节，与基线一致。
 format check 与两仓库 `git diff --check` 通过；JS 业务仓库工作区保持干净。
+
+
+## 迁移完成后的日常测试范围
+
+上述全量矩阵是本次替换旧通知链的迁移验收记录，不是每次改文档或微调补丁都必须重复的任务。
+fork 只新增并维护捕获前过滤的两项专属测试；上游原有测试保留。日常测试命令、扩展验证触发条件和
+补丁删除步骤见 [`ON_ENTITY_PROPERTY_CHANGED.md`](ON_ENTITY_PROPERTY_CHANGED.md) 的补丁说明。
+同步上游、首次引入/删除补丁及下游行为契约变化时仍需完整回归。

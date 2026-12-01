@@ -201,11 +201,17 @@ rg -n '^(<<<<<<<|=======|>>>>>>>)' .
 - 删除不产生属性增量，暂存数据不跨 entity 生命周期泄漏
 - 下游在 Updated 生命周期完成 GameTime 同步后读取最终状态
 - 使用上游 `ENTITY_FIELD_UPDATES`，不恢复旧私有 flag
+- Created/Updated/Deleted、字段回调、时间同步和最终值语义遵循 [`ENTITY_FIELD_LIFECYCLE.md`](ENTITY_FIELD_LIFECYCLE.md)
 - 完整内容、时序与性能验收遵循 `UPSTREAM_MIGRATION_STANDARD.md`
 
 ### 6. 验证
 
-至少执行：
+本节用于同步上游和影响解析行为的迁移验证。日常只改捕获前过滤补丁时，采用
+[`ON_ENTITY_PROPERTY_CHANGED.md`](ON_ENTITY_PROPERTY_CHANGED.md) 的“测试维护范围”执行定向测试；
+fork 专属测试只维护该补丁边界，不复制上游测试。本节的完整回归不要求每次小改都重跑。
+feature/宏兼容性、捕获策略和性能结论变化时，按实际影响增加检查；只改文档无需运行解析测试。
+
+同步上游时至少执行：
 
 ```bash
 cargo fmt --all -- --check

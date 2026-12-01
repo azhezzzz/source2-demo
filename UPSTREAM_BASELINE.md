@@ -7,7 +7,10 @@
 - 当前已合并的 `origin/master`：`28241689e75fdee539009dac211e5b7feab24b70`
 - 对应上游版本：`0.6.0`
 - merge commit：`716f4020c07e76862f6bff557f83e2dad43cb735`
-- 当前定制分支记录 commit：`716f4020c07e76862f6bff557f83e2dad43cb735`
+- 最近已提交的合并后优化：`66a724fd7e77bc86fc848892270e8efd04c62f50`
+
+上述 merge 与优化 commit 为固定记录，不表示工作区 HEAD 将永远停在这些提交；
+读取当前 HEAD 使用 `git rev-parse HEAD`，但上游差异比较仍只使用下面的上游基线。
 
 下一次用户在 GitHub 同步 fork `master` 后，先执行 `git fetch origin`，再比较：
 

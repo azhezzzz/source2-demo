@@ -1781,7 +1781,9 @@ fn writer_macro_typed_packet_callback_can_receive_msg_type() {
 #[test]
 fn observer_interest_bits_are_unique() {
     let mut used = 0;
-    for (name, flag) in Interests::all().iter_names() {
+    for declared in <Interests as bitflags::Flags>::FLAGS {
+        let name = declared.name();
+        let flag = declared.value();
         assert!(
             flag.bits().is_power_of_two(),
             "{name} must use a single bit"

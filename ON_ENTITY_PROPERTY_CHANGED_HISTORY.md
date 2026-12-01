@@ -12,7 +12,7 @@
 
 - 合并前基线：`b1b1d504a29267e15b4d925126ddfa1f1e6b746d`
 - 合并目标：`28241689e75fdee539009dac211e5b7feab24b70`
-- merge commit：待本次合并提交后填写
+- merge commit：`716f4020c07e76862f6bff557f83e2dad43cb735`
 - 新增 64 个提交，包括 inspector、字段更新捕获、reflection、解析修复和 protobuf 更新
 - 解决宏入口、observer 宏、entity 导入、svc 和字段 reader 共 5 个文件冲突
 - 直接复用上游字段解码重构，保留仅更新阶段的轻量路径通知

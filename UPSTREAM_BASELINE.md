@@ -6,8 +6,8 @@
 - 最近更新时间：`2026-12-01`
 - 当前已合并的 `origin/master`：`28241689e75fdee539009dac211e5b7feab24b70`
 - 对应上游版本：`0.6.0`
-- merge commit：待本次合并提交后填写
-- 当前定制分支记录 commit：合并前 `bf8c637a2781b5aa79183403e1c1f2ef366b4f1d`
+- merge commit：`716f4020c07e76862f6bff557f83e2dad43cb735`
+- 当前定制分支记录 commit：`716f4020c07e76862f6bff557f83e2dad43cb735`
 
 下一次用户在 GitHub 同步 fork `master` 后，先执行 `git fetch origin`，再比较：
 

@@ -252,14 +252,13 @@ where
             )
         )?;
 
-        let changed_field_paths = self.field_reader.field_paths().to_vec();
         try_observers!(
             self,
             TRACK_ENTITY_PROPERTY,
             on_entity_properties_changed(
                 &self.context,
                 &self.context.entities.entities_vec[index],
-                &changed_field_paths
+                self.field_reader.field_paths()
             )
         )?;
 

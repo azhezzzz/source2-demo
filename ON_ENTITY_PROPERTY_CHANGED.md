@@ -92,12 +92,13 @@ TRACK_ENTITY_PROPERTY = 1 << 22
 - 日期：`2026-12-01`
 - 合并前基线：`b1b1d504a29267e15b4d925126ddfa1f1e6b746d`
 - 已合并 `origin/master`：`28241689e75fdee539009dac211e5b7feab24b70`
-- merge commit：待本次合并提交后填写
+- merge commit：`716f4020c07e76862f6bff557f83e2dad43cb735`
 - 上游版本：`0.6.0`，新增 64 个提交
 - 主要变化：inspector、字段更新捕获、raw packet observer、full packet snapshot、reflection、protobuf 和解码修复
 - 5 处文件冲突：宏入口、observer 宏、entity 导入、svc 更新链路和字段 reader
 - 保留上游 `read_fields` / `read_fields_with` / `read_paths` 实现；本地仅记录最近读取的路径数量并暴露内部切片
 - 保留当前下游依赖的轻量批量路径回调，私有 interest 调整为 `1 << 22`
+- 合并后收缩：回调直接借用上游路径缓存，移除每次更新的额外 `Vec<FieldPath>` 分配；作为合并后的独立优化提交
 
 ## 上游能力复用评估
 
@@ -114,5 +115,5 @@ TRACK_ENTITY_PROPERTY = 1 << 22
 - `cargo test --all-features`：48 单元测试通过；65 doc tests 通过 / 12 ignored
 - 新增回归验证：interest bit 唯一、共享 observer 的批量路径回调
 - 主项目 `cargo check --manifest-path core_rust/Cargo.toml`：通过
-- `8817110736.dem` native release 解析：通过（退出码 0）
+- `8817110736.dem` native release 解析：通过（退出码 0）；移除路径复制前后均为 422,638 个事件、52,738,179 字节，事件分类计数一致
 - Node / wasm：本次未执行

@@ -56,10 +56,9 @@ pub(crate) use baseline::*;
 pub(crate) mod field;
 pub use class::*;
 pub use container::*;
-pub use field::FieldPath;
 
 use crate::error::EntityError;
-use crate::field::FieldState;
+use crate::field::{FieldPath, FieldState};
 use crate::metadata::inspect_fields;
 pub use crate::metadata::{BaselineEntity, EntityField};
 use crate::FieldValue;
@@ -403,11 +402,6 @@ impl Entity {
         self.get_property_by_path(&self.class.serializer.get_path(name)?)
     }
 
-    /// Gets the value of an entity property by its decoded field path.
-    pub fn get_property_by_field_path(&self, fp: &FieldPath) -> Result<&FieldValue, EntityError> {
-        self.get_property_by_path(fp)
-    }
-
     pub(crate) fn get_property_by_path(&self, fp: &FieldPath) -> Result<&FieldValue, EntityError> {
         self.state.get_value(fp).ok_or_else(|| {
             EntityError::PropertyNameNotFound(
@@ -418,7 +412,8 @@ impl Entity {
         })
     }
 
-    /// Returns an iterator over the values inside a vector-like entity property.
+    /// Returns an iterator over the values inside a vector-like entity
+    /// property.
     ///
     /// This is useful for properties that contain multiple field states, such
     /// as handle arrays like `"m_hItems"`. Each element is returned as an

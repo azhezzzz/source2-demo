@@ -3,9 +3,8 @@ use crate::protobuf_map::get_enum_from_struct;
 #[cfg(any(feature = "dota", feature = "citadel"))]
 use crate::type_utils::is_combat_log_type;
 use crate::type_utils::{
-    canonical_message_type, is_context_type, is_entity_events_ref_type, is_entity_events_type, is_entity_type, is_field_paths_type,
-    is_game_event_type, is_message_type, is_message_type_ref, is_modified_indices_type, is_payload_type, is_string_table_type,
-    referenced_or_owned_type, stringify_type,
+    canonical_message_type, is_context_type, is_entity_events_ref_type, is_entity_events_type, is_entity_type, is_game_event_type, is_message_type,
+    is_message_type_ref, is_modified_indices_type, is_payload_type, is_string_table_type, referenced_or_owned_type, stringify_type,
 };
 use proc_macro::TokenStream;
 use quote::{quote, ToTokens};
@@ -63,7 +62,6 @@ pub(crate) fn expand_observer(attr: TokenStream, item: TokenStream) -> TokenStre
     let mut has_tick_start = false;
     let mut has_tick_end = false;
     let mut has_entity = false;
-    let mut has_entity_property_track = false;
     let mut has_entity_track = false;
     let mut has_entity_field_updates = false;
     let mut has_game_event = false;
@@ -113,11 +111,11 @@ pub(crate) fn expand_observer(attr: TokenStream, item: TokenStream) -> TokenStre
     let mut on_base_user_message_body = quote!();
     let mut on_tick_start_body = quote!();
     let mut on_tick_end_body = quote!();
-    let mut on_entity_properties_changed_body = quote!();
     let mut on_entity_body = quote!();
     let mut on_entity_field_updates_body = quote!();
     let mut full_packet_snapshot = None;
     let mut entity_field_updates = None;
+    let mut entity_field_filter = None;
     let mut interests_override = None;
     let mut on_game_event_body = quote!();
     let mut on_string_table_body = quote!();
@@ -228,30 +226,21 @@ pub(crate) fn expand_observer(attr: TokenStream, item: TokenStream) -> TokenStre
                                 Err(error) => errors.extend(error.to_compile_error()),
                             }
                         }
-                        "on_entity_properties_changed" => {
-                            has_entity = true;
-                            has_entity_property_track = true;
-                            match observer_entity_properties_changed_args(method, attr) {
-                                Ok(args) => {
-                                    on_entity_properties_changed_body.extend(quote! {
-                                        self.#method_name(#args)?;
-                                    });
-                                }
-                                Err(error) => errors.extend(error.to_compile_error()),
-                            }
-                        }
-                        "on_field_update" | "wants_entity_field_updates" if !cfg!(feature = "entity-field-updates") => {
+                        "on_field_update" | "wants_entity_field_updates" | "filter_entity_field_updates"
+                            if !cfg!(feature = "entity-field-updates") =>
+                        {
                             errors.extend(
                                 syn::Error::new_spanned(attr, "field update observers require the entity-field-updates feature").to_compile_error(),
                             );
                         }
-                        "observer_interests" | "wants_full_packet_snapshot" | "wants_entity_field_updates" => {
+                        "observer_interests" | "wants_full_packet_snapshot" | "wants_entity_field_updates" | "filter_entity_field_updates" => {
                             let name = segment.ident.to_string();
                             let (handler, args) = match name.as_str() {
                                 "observer_interests" => (&mut interests_override, observer_no_args(method, &name)),
                                 "wants_full_packet_snapshot" => {
                                     (&mut full_packet_snapshot, observer_context_args(method, "#[wants_full_packet_snapshot]"))
                                 }
+                                "filter_entity_field_updates" => (&mut entity_field_filter, observer_entity_filter_args(method)),
                                 _ => (&mut entity_field_updates, observer_no_args(method, &name)),
                             };
                             match args {
@@ -543,16 +532,6 @@ pub(crate) fn expand_observer(attr: TokenStream, item: TokenStream) -> TokenStre
             Ok(())
         }
 
-        fn on_entity_properties_changed(
-            &mut self,
-            ctx: &Context,
-            entity: &Entity,
-            field_paths: &[::source2_demo::FieldPath],
-        ) -> ObserverResult {
-            #on_entity_properties_changed_body
-            Ok(())
-        }
-
         fn on_entity(
             &mut self,
             ctx: &Context,
@@ -682,6 +661,13 @@ pub(crate) fn expand_observer(attr: TokenStream, item: TokenStream) -> TokenStre
             }
         });
     }
+    if let Some(handler) = entity_field_filter {
+        obs_body.extend(quote! {
+            fn filter_entity_field_updates(&self, entity: &::source2_demo::Entity) -> bool {
+                #handler
+            }
+        });
+    }
     if has_entity_field_updates {
         obs_body.extend(quote! {
             fn on_entity_field_updates(
@@ -715,7 +701,6 @@ pub(crate) fn expand_observer(attr: TokenStream, item: TokenStream) -> TokenStre
     add_if!(has_entity || has_entity_field_updates, ENTITY_STATE);
     add_if!(has_entity_field_updates, ENTITY_FIELD_UPDATES);
     add_if!(full_packet_snapshot.is_some(), FULL_PACKET_SNAPSHOTS);
-    add_if!(has_entity_property_track, TRACK_ENTITY_PROPERTY);
     add_if!(has_entity_track, ENTITY_EVENTS);
     add_if!(has_string_table, STRING_TABLE_STATE);
     add_if!(has_string_table_track, STRING_TABLE_ENTRIES);
@@ -804,6 +789,24 @@ fn observer_context_args(method: &syn::ImplItemFn, attr_name: &str) -> syn::Resu
         }
     }
     Ok(quote! { #(#args),* })
+}
+
+fn observer_entity_filter_args(method: &syn::ImplItemFn) -> syn::Result<proc_macro2::TokenStream> {
+    if method.sig.inputs.len() == 2
+        && method
+            .sig
+            .inputs
+            .iter()
+            .nth(1)
+            .is_some_and(|arg| matches!(arg, FnArg::Typed(p) if is_entity_type(&stringify_type(p.ty.as_ref()))))
+    {
+        Ok(quote! { entity })
+    } else {
+        Err(syn::Error::new_spanned(
+            &method.sig,
+            "#[filter_entity_field_updates] takes &self and &Entity",
+        ))
+    }
 }
 
 fn observer_no_args(method: &syn::ImplItemFn, attr_name: &str) -> syn::Result<proc_macro2::TokenStream> {
@@ -1047,32 +1050,4 @@ fn observer_message_args(method: &syn::ImplItemFn) -> syn::Result<(ObserverMessa
             "#[on_message] needs a protobuf message argument or a raw message type",
         )),
     }
-}
-
-fn observer_entity_properties_changed_args(method: &syn::ImplItemFn, attr: &syn::Attribute) -> syn::Result<proc_macro2::TokenStream> {
-    if !matches!(&attr.meta, syn::Meta::Path(_)) {
-        return Err(syn::Error::new_spanned(
-            attr,
-            "invalid #[on_entity_properties_changed(...)] arguments: expected #[on_entity_properties_changed]",
-        ));
-    }
-
-    let mut args = Vec::new();
-    for input in method.sig.inputs.iter().skip(1) {
-        let FnArg::Typed(pat_type) = input else {
-            continue;
-        };
-        let type_string = stringify_type(pat_type.ty.as_ref());
-        let arg = if is_context_type(&type_string) {
-            quote! { ctx }
-        } else if is_entity_type(&type_string) {
-            quote! { entity }
-        } else if is_field_paths_type(&type_string) {
-            quote! { field_paths }
-        } else {
-            return Err(syn::Error::new_spanned(pat_type, "unsupported #[on_entity_properties_changed] argument"));
-        };
-        args.push(arg);
-    }
-    Ok(quote! { #(#args),* })
 }

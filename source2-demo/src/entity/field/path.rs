@@ -1,6 +1,5 @@
-/// Path representation for a networked entity property.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
-pub struct FieldPath {
+pub(crate) struct FieldPath {
     pub(crate) path: [u16; 7],
     pub(crate) last: usize,
 }

@@ -2,7 +2,7 @@
 use crate::metadata::EntityFieldUpdate;
 use crate::parser::Context;
 use crate::proto::*;
-use crate::{Entity, EntityEvents, FieldPath, GameEvent, StringTable};
+use crate::{Entity, EntityEvents, GameEvent, StringTable};
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -54,6 +54,7 @@ use crate::combat_log::CombatLogEntry;
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
 pub type ObserverResult = anyhow::Result<()>;
+
 bitflags::bitflags! {
     /// Bitflags for declaring observer interests.
     ///
@@ -116,8 +117,6 @@ bitflags::bitflags! {
         const ENTITY_STATE = 1 << 7;
         /// Interest in entity create/update/delete events.
         const ENTITY_EVENTS = 1 << 8;
-        /// Interest in batched entity property change events.
-        const TRACK_ENTITY_PROPERTY = 1 << 22;
         /// Maintain string table state while parsing.
         const STRING_TABLE_STATE = 1 << 9;
         /// Interest in string table update events.
@@ -383,6 +382,16 @@ pub trait Observer {
         true
     }
 
+    /// Selects entities before allocating field update metadata.
+    ///
+    /// Returning false skips capture and delivery for this observer only; entity
+    /// state is still decoded. Called before decoding and again before delivery,
+    /// so predicates should depend on stable identity (for example class name).
+    #[cfg(feature = "entity-field-updates")]
+    fn filter_entity_field_updates(&self, entity: &Entity) -> bool {
+        true
+    }
+
     /// Receives explicit field writes after the decoder applies them.
     #[cfg(feature = "entity-field-updates")]
     fn on_entity_field_updates(
@@ -401,18 +410,6 @@ pub trait Observer {
     #[cold]
     #[inline(never)]
     fn on_entity(&mut self, ctx: &Context, event: EntityEvents, entity: &Entity) -> ObserverResult {
-        Ok(())
-    }
-
-    /// Called with entity properties changed by an update.
-    #[cold]
-    #[inline(never)]
-    fn on_entity_properties_changed(
-        &mut self,
-        ctx: &Context,
-        entity: &Entity,
-        field_paths: &[FieldPath],
-    ) -> ObserverResult {
         Ok(())
     }
 
@@ -642,6 +639,11 @@ where
     }
 
     #[cfg(feature = "entity-field-updates")]
+    fn filter_entity_field_updates(&self, entity: &Entity) -> bool {
+        self.borrow().filter_entity_field_updates(entity)
+    }
+
+    #[cfg(feature = "entity-field-updates")]
     fn on_entity_field_updates(
         &mut self,
         ctx: &Context,
@@ -654,16 +656,6 @@ where
 
     fn on_entity(&mut self, ctx: &Context, event: EntityEvents, entity: &Entity) -> ObserverResult {
         self.borrow_mut().on_entity(ctx, event, entity)
-    }
-
-    fn on_entity_properties_changed(
-        &mut self,
-        ctx: &Context,
-        entity: &Entity,
-        field_paths: &[FieldPath],
-    ) -> ObserverResult {
-        self.borrow_mut()
-            .on_entity_properties_changed(ctx, entity, field_paths)
     }
 
     fn on_game_event(&mut self, ctx: &Context, ge: &GameEvent) -> ObserverResult {

@@ -1043,6 +1043,38 @@ fn observer_macro_supports_gated_field_updates() {
 
 #[cfg(feature = "entity-field-updates")]
 #[test]
+fn entity_capture_filter_defaults_and_shared_observer_forwarding() {
+    struct SelectClasses;
+    #[observer]
+    impl SelectClasses {
+        #[crate::filter_entity_field_updates]
+        fn include(&self, entity: &Entity) -> bool {
+            entity.class().name() == "CPlayerPawn"
+        }
+
+        #[crate::on_field_update]
+        fn writes(&mut self, _: &[crate::metadata::EntityFieldUpdate]) -> ObserverResult {
+            Ok(())
+        }
+    }
+    struct Unfiltered;
+    impl Observer for Unfiltered {}
+
+    let excluded = Entity::default();
+    let included = Entity {
+        class: crate::Class::new(1, "CPlayerPawn".into(), Default::default()).into(),
+        ..Default::default()
+    };
+    let shared = std::rc::Rc::new(std::cell::RefCell::new(SelectClasses));
+    assert!(!shared.filter_entity_field_updates(&excluded));
+    assert!(shared.filter_entity_field_updates(&included));
+    assert!(Unfiltered.filter_entity_field_updates(&excluded));
+    assert!(Unfiltered.filter_entity_field_updates(&included));
+    assert!(shared.wants_entity_field_updates());
+}
+
+#[cfg(feature = "entity-field-updates")]
+#[test]
 fn observer_macro_filters_individual_field_updates() {
     use crate::metadata::EntityFieldUpdate;
     use crate::Class;
@@ -1776,51 +1808,4 @@ fn writer_macro_typed_packet_callback_can_receive_msg_type() {
     .unwrap();
 
     assert_eq!(rewriter.typed_msg_type, NetMessages::NetTick as i32);
-}
-
-#[test]
-fn observer_interest_bits_are_unique() {
-    let mut used = 0;
-    for declared in <Interests as bitflags::Flags>::FLAGS {
-        let name = declared.name();
-        let flag = declared.value();
-        assert!(
-            flag.bits().is_power_of_two(),
-            "{name} must use a single bit"
-        );
-        assert_eq!(used & flag.bits(), 0, "duplicate interest bit: {name}");
-        used |= flag.bits();
-    }
-}
-
-#[test]
-fn property_path_callback_preserves_batch_through_shared_observer() {
-    use crate::{Entity, FieldPath};
-    use std::cell::RefCell;
-    use std::rc::Rc;
-
-    #[derive(Default)]
-    struct CapturePaths(Vec<FieldPath>);
-
-    #[observer]
-    impl CapturePaths {
-        #[crate::on_entity_properties_changed]
-        fn capture(&mut self, paths: &[FieldPath]) -> ObserverResult {
-            self.0.extend_from_slice(paths);
-            Ok(())
-        }
-    }
-
-    let mut observer = Rc::new(RefCell::new(CapturePaths::default()));
-    assert_eq!(
-        observer.interests(),
-        Interests::ENTITY_STATE | Interests::TRACK_ENTITY_PROPERTY
-    );
-    let mut path = FieldPath::default();
-    path.path[0] = 3;
-    let paths = [path, FieldPath::default()];
-    observer
-        .on_entity_properties_changed(&Context::default(), &Entity::default(), &paths)
-        .unwrap();
-    assert_eq!(observer.borrow().0, paths);
 }

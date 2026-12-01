@@ -47,17 +47,6 @@ pub(crate) fn is_modified_indices_type(value: &str) -> bool {
     value == "& [i32]"
 }
 
-pub(crate) fn is_field_paths_type(value: &str) -> bool {
-    matches!(
-        value,
-        "& [:: source2_demo :: FieldPath]"
-            | "& [source2_demo :: FieldPath]"
-            | "& [FieldPath]"
-            | "& [:: source2_demo :: entity :: field :: FieldPath]"
-            | "& [source2_demo :: entity :: field :: FieldPath]"
-    )
-}
-
 #[cfg(any(feature = "dota", feature = "citadel"))]
 pub(crate) fn is_combat_log_type(value: &str) -> bool {
     matches!(

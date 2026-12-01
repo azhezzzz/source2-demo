@@ -1032,11 +1032,6 @@ pub fn on_entity(_attr: TokenStream, item: TokenStream) -> TokenStream {
     item
 }
 
-#[proc_macro_attribute]
-pub fn on_entity_properties_changed(_attr: TokenStream, item: TokenStream) -> TokenStream {
-    item
-}
-
 /// Receives decoded entity field writes when `entity-field-updates` is enabled.
 ///
 /// Use `&[EntityFieldUpdate]` for an unfiltered batch or `&EntityFieldUpdate` for one call per write.
@@ -1064,6 +1059,16 @@ pub fn wants_full_packet_snapshot(_attr: TokenStream, item: TokenStream) -> Toke
 #[cfg(feature = "entity-field-updates")]
 #[proc_macro_attribute]
 pub fn wants_entity_field_updates(_attr: TokenStream, item: TokenStream) -> TokenStream {
+    item
+}
+
+/// Selects entities before capturing writes for `#[on_field_update]`.
+/// Takes `&self` and `&Entity`, returning `bool`. Defaults to true.
+/// Use stable identity such as class name; the predicate is checked before
+/// decoding and before delivery. It does not suppress entity state decoding.
+#[cfg(feature = "entity-field-updates")]
+#[proc_macro_attribute]
+pub fn filter_entity_field_updates(_attr: TokenStream, item: TokenStream) -> TokenStream {
     item
 }
 

@@ -6,7 +6,6 @@ use crate::stream::field_path::{FieldOp, FieldPathCodec};
 
 pub(crate) struct FieldReader {
     codec: FieldPathCodec,
-    paths_count: usize,
     paths_buf: [FieldPath; 8192],
 }
 
@@ -14,7 +13,6 @@ impl Default for FieldReader {
     fn default() -> Self {
         FieldReader {
             codec: FieldPathCodec::default(),
-            paths_count: 0,
             paths_buf: [FieldPath::default(); 8192],
         }
     }
@@ -65,12 +63,6 @@ impl FieldReader {
             i += 1;
             reader.refill();
         }
-        self.paths_count = i;
         i
-    }
-
-    #[inline]
-    pub(crate) fn field_paths(&self) -> &[FieldPath] {
-        &self.paths_buf[..self.paths_count]
     }
 }

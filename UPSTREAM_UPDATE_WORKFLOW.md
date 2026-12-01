@@ -136,19 +136,17 @@ git merge-tree <merge-base> HEAD origin/master
 - 预计冲突、行为变化和验证风险
 - 是否建议合并及理由
 
-热点能力包括：
+热点能力包括（旧私有接口已迁移到上游；清单用于检查，不要求恢复旧实现）：
 
-- `TRACK_ENTITY_PROPERTY`
-- `#[on_entity_properties_changed]`
-- `FieldPath` 的公开边界
-- `Entity::get_property_by_field_path(...)`
-- `Class::field_name_for_path(...)`
-- `Class::field_type_for_path(...)`
-- `FieldReader::field_paths(...)`
+- `entity-field-updates` / `#[on_field_update]` / `EntityFieldUpdate`
+- 捕获前 `filter_entity_field_updates` predicate、默认放行、Rc 转发及多观察者兼容
+- 字段捕获相对 Created/Updated 生命周期通知的顺序
+- `Entity::fields()` 与 `Entity::get_property(name)` 的公共语义
+- 下游数值路径缓存、过滤、最终值读取和 GameTime 同步
+- 旧私有宏、flag、FieldPath 公开和 reader helper 的残留；发现后先核对，不自动恢复
 
 如果上游修改了 `Interests`，必须人工检查所有 flag 是否使用唯一 bit，尤其要确认
-本分支私有的 `TRACK_ENTITY_PROPERTY` 未与上游 flag 重复。发生冲突时优先移动本分支
-私有 flag，不修改上游已有 flag。
+当前上游 flag 是否唯一。如未来确需私有 flag，还要确认它不与上游重复；发生冲突时只移动私有 flag，不修改上游已有 flag。当前迁移已移除 `TRACK_ENTITY_PROPERTY`。
 
 还必须检查上游是否触碰这些高风险文件：
 
@@ -198,11 +196,12 @@ rg -n '^(<<<<<<<|=======|>>>>>>>)' .
 
 并确认以下行为没有丢失：
 
-- entity 创建时不触发属性变化回调
-- entity 更新时一次回调返回本 packet 的全部变化 `FieldPath`
-- entity 删除时不触发属性变化回调
-- 回调读取到更新后的 entity 状态
-- `TRACK_ENTITY_PROPERTY` 与所有上游 interest 使用不同 bit
+- 创建输出完整实体事件，不额外输出业务增量；上游字段回调包含创建是正常行为
+- 更新按当前 entity 操作显式写入的路径顺序处理，保留重复/同值写入
+- 删除不产生属性增量，暂存数据不跨 entity 生命周期泄漏
+- 下游在 Updated 生命周期完成 GameTime 同步后读取最终状态
+- 使用上游 `ENTITY_FIELD_UPDATES`，不恢复旧私有 flag
+- 完整内容、时序与性能验收遵循 `UPSTREAM_MIGRATION_STANDARD.md`
 
 ### 6. 验证
 
@@ -280,7 +279,8 @@ git status --short
 ```bash
 git diff --name-status origin/master...HEAD
 git diff origin/master...HEAD -- source2-demo source2-demo-macros
-rg -n 'on_entity_properties_changed|FieldPath|field_name_for_path|field_type_for_path|get_property_by_field_path' ../../core_rust/src
+rg -n 'on_field_update|EntityFieldUpdate|capture_field_updates|take_updated_entity_fields|get_property' ../../core_rust/src
+rg -n 'on_entity_properties_changed|TRACK_ENTITY_PROPERTY|get_property_by_field_path|field_name_for_path|field_type_for_path' source2-demo source2-demo-macros ../../core_rust/src
 ```
 
 有未提交修改时，还必须检查 `git diff` / `git diff --cached`，因为三点比较不包含工作区内容。
@@ -295,7 +295,7 @@ rg -n 'on_entity_properties_changed|FieldPath|field_name_for_path|field_type_for
 - 使用的是用户已在 GitHub 同步后的 `origin/master`
 - 合并前已完成差异和风险分析，并得到用户确认
 - 冲突已解决且没有遗留 conflict marker
-- 本分支必要能力仍存在，能由上游替代的重复实现已尽量收缩
+- 下游必要业务能力与时序仍存在；能由上游替代的本地实现已删除或收缩，允许 fork 无运行时差异
 - `Interests` 的所有 bit 唯一
 - 约定的格式、测试、主仓库编译和必要解析验证已完成或明确标记为待用户验证
 - `ON_ENTITY_PROPERTY_CHANGED.md` 已记录本次基线、目标、merge、冲突和验证结果

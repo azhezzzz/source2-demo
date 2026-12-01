@@ -1,3 +1,4 @@
+use crate::error::ParserError;
 use crate::stream::bits::BitsReader;
 use bitter::BitReader;
 
@@ -10,7 +11,7 @@ const COORDINATE_RESOLUTION_FACTOR: f32 = 1.0 / (1 << 5) as f32;
 pub struct SliceReader<'a> {
     pub(crate) source_buffer: &'a [u8],
     pub(crate) bit_reader: bitter::LittleEndianReader<'a>,
-    pub(crate) string_buffer: [u8; 512],
+    pub(crate) string_buffer: [u8; 1024],
     pub(crate) source_offset: usize,
 }
 
@@ -19,9 +20,26 @@ impl<'a> SliceReader<'a> {
         SliceReader {
             source_buffer: data,
             bit_reader: bitter::LittleEndianReader::new(data),
-            string_buffer: [0; 512],
+            string_buffer: [0; 1024],
             source_offset: 0,
         }
+    }
+
+    pub(crate) fn read_packet_message_into(
+        &mut self,
+        payload: &mut Vec<u8>,
+    ) -> Result<Option<u32>, ParserError> {
+        if self.remaining_bytes() == 0 {
+            return Ok(None);
+        }
+
+        let id = self.read_ubit_var();
+        let size = self.read_var_u32();
+        if size as usize > self.remaining_bytes() {
+            return Err(ParserError::InvalidFrame("truncated packet message"));
+        }
+        self.read_bytes_into(size, payload);
+        Ok(Some(id))
     }
 
     #[inline]
@@ -62,20 +80,8 @@ impl<'a> SliceReader<'a> {
 
 impl<'a> BitsReader for SliceReader<'a> {
     #[inline]
-    #[cfg(not(feature = "unsafe"))]
     fn refill(&mut self) {
         self.bit_reader.refill_lookahead();
-    }
-
-    #[inline]
-    #[cfg(feature = "unsafe")]
-    fn refill(&mut self) {
-        #[cfg(debug_assertions)]
-        self.bit_reader.refill_lookahead();
-        #[cfg(not(debug_assertions))]
-        unsafe {
-            self.bit_reader.refill_lookahead_unchecked();
-        }
     }
 
     #[inline]
@@ -300,6 +306,11 @@ impl<'a> BitsReader for SliceReader<'a> {
     #[inline]
     fn remaining_bytes(&self) -> usize {
         self.bit_reader.bytes_remaining()
+    }
+
+    #[inline]
+    fn position(&self) -> usize {
+        self.source_buffer.len() - self.remaining_bytes()
     }
 
     #[inline]

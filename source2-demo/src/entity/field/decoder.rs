@@ -833,7 +833,9 @@ impl QuantizedFloatDecoder {
             return self.high;
         }
 
-        let i = ((v - self.low) * self.high_low_mul) as u32;
+        // Round to the nearest step like the encoder does. Truncating can keep a
+        // RoundUp/RoundDown marker the encoder never writes, which desyncs the stream.
+        let i = ((v - self.low) * self.high_low_mul).round_ties_even() as u32;
 
         self.low + (self.high - self.low) * i as f32 * self.dec_mul
     }

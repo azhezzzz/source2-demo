@@ -8,6 +8,16 @@
 
 下列记录反映合并发生时的状态，不得作为当前操作规范。更早的实现细节和完整 diff 可通过 Git 历史查询。
 
+## 2026-12-01：更新到 0.6.0
+
+- 合并前基线：`b1b1d504a29267e15b4d925126ddfa1f1e6b746d`
+- 合并目标：`28241689e75fdee539009dac211e5b7feab24b70`
+- merge commit：待本次合并提交后填写
+- 新增 64 个提交，包括 inspector、字段更新捕获、reflection、解析修复和 protobuf 更新
+- 解决宏入口、observer 宏、entity 导入、svc 和字段 reader 共 5 个文件冲突
+- 直接复用上游字段解码重构，保留仅更新阶段的轻量路径通知
+- 私有 `TRACK_ENTITY_PROPERTY` 改为 `1 << 22`，避让上游新增 flag
+
 ## 2026-10-07：更新到 0.5.9
 
 - 合并前 `origin/master`：`c9f91d90c7a49fd3a19d7c3bd5963b6d0f634b9f`

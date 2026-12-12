@@ -10,6 +10,22 @@
 - 历史记录：[`ON_ENTITY_PROPERTY_CHANGED_HISTORY.md`](ON_ENTITY_PROPERTY_CHANGED_HISTORY.md)
 - 后续收缩：[`OPTIMIZATION_DIRECTIONS.md`](OPTIMIZATION_DIRECTIONS.md)
 
+## 最新上游同步摘要（2026-12-12）
+
+- 合并前上游基线：`28241689e75fdee539009dac211e5b7feab24b70`（0.6.0）。
+- 本次目标：`f4e6a703588ed5ecafce243386376a5acc98b54c`（0.6.2）。
+- 在 `on_entity_property_changed` 无冲突合并 `origin/master`；merge commit 为 `b1ea66e782e547dcfad442f3a77f39e3df46dda7`。本次检查与记录独立提交，未推送。
+- 上游新增路径缓冲扩容、缓冲堆分配以修复栈溢出、量化浮点编码修复及版本更新。
+- 按用户要求保持上游代码原样；`cargo fmt --all -- --check` 和合并 diff 的空白检查会报告上游 `decoder.rs` 的双空格及行尾空白，未自行修正。
+- 合并后复核：相对目标上游仍只有原捕获前过滤与专属测试（5 文件，新增 161 行、删除 2 行），上游尚无等价替代；作用、调用方和删除条件仍见下文。本次不新增运行时补丁或重构。
+- 逐项检查 22 个 `Interests` flag，bit 唯一；未恢复旧私有接口。下游仍调用捕获前过滤、暂存更新并在 Updated 生命周期读取最终状态。
+- 默认 `cargo test`：40 单测、61 doctest 通过；全部 feature：48 单测、65 doctest 通过，两组均忽略 15 doctest。过滤补丁两项专属测试实际运行并通过。
+- 宿主 `npm run verify:bridge` 通过：Rust check、lib/binary 各 32 项测试、bundler WASM 构建、Node 类型检查。宿主 Cargo.lock 仅更新 3 个本地包至 0.6.2。
+- 原生 release 解析用户提供的 `8772835058.dem` 通过：1,077,276 事件，163,633,921 batch 字节。录像 SHA-256：`8528287c8e0f3f5e4af21f1ac787f0289e06efd3f036e03017b8ec9558ea58f8`。
+- 使用宿主 `tests/replay-compare/` 串行对比线上 Rust `latest`（镜像摘要 `sha256:b32a0036f73ac0038fd5c0b4618fe3a8b55c039b7da895bc72eb37b1d2f160b0`，应用 8.1.0）与当前代码：`8772835058`、`8810452708`、`8817110736` 三场均通过，全部业务 JSON 差异为 0。宿主本地报告位于忽略目录 `replay-compare/output/report.md`。
+- 本轮未比较 native batch 字节内容及完整 Node 原始/派生事件流；未验证数据库、浏览器 UI、发布消费者。业务 JSON 一致不能代替这些验收；单次计时不作为稳定性能结论。
+- `UPSTREAM_BASELINE.md` 已切换至本次目标并回填准确 merge hash。
+
 ## 上游直接提供的能力
 
 下游 `core_rust/Cargo.toml` 启用 `entity-field-updates`，使用：
